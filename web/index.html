@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#e11d48" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="description" content="生日與重要時程提示 — 支援國曆與農曆、一週與當天提醒、送禮紀錄與許願清單" />
+  <title>生日與重要時程提示</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="css/app.css?v=1.0.0" />
+</head>
+<body>
+  <div class="app">
+    <!-- 頂部導覽列 -->
+    <header class="topbar">
+      <div class="topbar-title-wrap">
+        <span class="topbar-logo">🎂</span>
+        <div>
+          <h1 class="topbar-title">生日與時程提醒</h1>
+          <div id="today-lunar-banner" class="topbar-subtitle">載入中…</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="btn-open-settings" class="btn-icon" title="設定與備份" aria-label="設定與備份">⚙️</button>
+        <button type="button" id="btn-open-add" class="btn-primary btn-sm">+ 新增</button>
+      </div>
+    </header>
+
+    <!-- Toast 提示訊息 -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- 分頁 1：總覽看板 -->
+    <main id="view-dashboard" class="tab-view">
+      <!-- 到期提醒橫幅 -->
+      <section id="due-alert-box" class="due-alert-box hidden">
+        <div class="due-alert-header">
+          <span>🔔 提醒通知</span>
+          <span id="due-alert-count" class="due-badge">0</span>
+        </div>
+        <div id="due-alert-list" class="due-alert-list"></div>
+      </section>
+
+      <!-- 快速統計小卡 -->
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-label">全部事項</div>
+        </div>
+        <div class="stat-card stat-highlight">
+          <div class="stat-value" id="stat-week">0</div>
+          <div class="stat-label">7 天內到期</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-month">0</div>
+          <div class="stat-label">30 天內到期</div>
+        </div>
+      </section>
+
+      <!-- 搜尋與篩選 -->
+      <section class="filter-bar">
+        <input type="search" id="search-input" class="search-input" placeholder="搜尋姓名、禮物、備註…" />
+        <div class="filter-row">
+          <select id="filter-type" class="filter-select" aria-label="類型篩選">
+            <option value="all">全部類型</option>
+            <option value="birthday">🎂 生日</option>
+            <option value="anniversary">💝 紀念日</option>
+            <option value="schedule">📌 重要時程</option>
+          </select>
+          <select id="filter-calendar" class="filter-select" aria-label="曆法篩選">
+            <option value="all">國／農曆</option>
+            <option value="solar">☀️ 國曆</option>
+            <option value="lunar">🌙 農曆</option>
+          </select>
+        </div>
+        <div id="category-chips" class="chip-scroll"></div>
+      </section>
+
+      <!-- 事項清單 -->
+      <section id="event-list" class="event-list"></section>
+    </main>
+
+    <!-- 分頁 2：月曆檢視 -->
+    <main id="view-calendar" class="tab-view hidden">
+      <div class="card calendar-card">
+        <div class="calendar-nav">
+          <button type="button" id="cal-prev-btn" class="btn-ghost btn-sm">◀ 上月</button>
+          <div class="calendar-month-title">
+            <span id="cal-month-label">2026 年 12 月</span>
+            <button type="button" id="cal-today-btn" class="btn-link">回本月</button>
+          </div>
+          <button type="button" id="cal-next-btn" class="btn-ghost btn-sm">下月 ▶</button>
+        </div>
+        <div class="calendar-weekdays">
+          <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+        </div>
+        <div id="cal-grid" class="calendar-grid"></div>
+      </div>
+
+      <section class="card">
+        <div class="section-head">
+          <h2 id="cal-selected-title" class="section-title">當日行程</h2>
+          <button type="button" id="cal-add-on-date-btn" class="btn-secondary btn-xs">+ 在此日新增</button>
+        </div>
+        <div id="cal-day-events" class="mini-event-list"></div>
+      </section>
+
+      <section class="card">
+        <h2 class="section-title">本月所有生日與重要時程</h2>
+        <div id="cal-month-events" class="mini-event-list"></div>
+      </section>
+    </main>
+
+    <!-- 分頁 3：禮物與許願 -->
+    <main id="view-gifts" class="tab-view hidden">
+      <div class="card gift-stats-card">
+        <div class="section-head">
+          <h2 class="section-title">🎁 年度送禮統計</h2>
+          <span id="gift-total-badge" class="badge-pill">共 0 筆</span>
+        </div>
+        <div id="gift-year-stats" class="gift-year-stats"></div>
+      </div>
+
+      <div class="subtab-row">
+        <button type="button" class="subtab-btn active" data-subtab="history">📦 歷史送禮紀錄</button>
+        <button type="button" class="subtab-btn" data-subtab="wishlist">✨ 禮物許願清單</button>
+      </div>
+
+      <div class="filter-bar" style="margin-top: 10px;">
+        <input type="search" id="gift-search-input" class="search-input" placeholder="搜尋對象、禮物名稱或備註…" />
+      </div>
+
+      <section id="gifts-history-panel" class="gift-panel-list"></section>
+      <section id="gifts-wishlist-panel" class="gift-panel-list hidden"></section>
+    </main>
+
+    <!-- 分頁 4：祝福賀詞 -->
+    <main id="view-greetings" class="tab-view hidden">
+      <div class="card">
+        <h2 class="section-title">💌 生日與節日祝福賀詞</h2>
+        <p class="muted-text" style="margin-top:4px;">選擇對象後可自動代入姓名，一鍵複製貼到 LINE 或訊息。</p>
+        <div class="form-row-2" style="margin-top:12px;">
+          <div>
+            <label class="field-label" for="greeting-person-select">代入聯絡人名稱</label>
+            <select id="greeting-person-select" class="input-field"></select>
+          </div>
+          <div>
+            <label class="field-label" for="greeting-custom-name">或手動輸入稱呼</label>
+            <input type="text" id="greeting-custom-name" class="input-field" placeholder="例如：小美、媽媽" />
+          </div>
+        </div>
+        <div id="greeting-category-tabs" class="chip-scroll" style="margin-top:10px;"></div>
+      </div>
+
+      <section id="greeting-list" class="greeting-list"></section>
+    </main>
+
+    <p id="app-version" class="app-version"></p>
+  </div>
+
+  <!-- 底部手機導覽列 -->
+  <nav class="bottom-nav" aria-label="主要導覽">
+    <button type="button" class="bottom-nav-btn active" data-tab="dashboard">
+      <span class="bottom-nav-icon">🏠</span>
+      <span class="bottom-nav-label">提醒看板</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="calendar">
+      <span class="bottom-nav-icon">📅</span>
+      <span class="bottom-nav-label">行事曆</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="gifts">
+      <span class="bottom-nav-icon">🎁</span>
+      <span class="bottom-nav-label">禮物整理</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="greetings">
+      <span class="bottom-nav-icon">💌</span>
+      <span class="bottom-nav-label">祝福詞</span>
+    </button>
+  </nav>
+
+  <!-- Modal 1: 新增 / 編輯生日與重要時程 -->
+  <div id="event-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="event-modal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="event-modal-title">➕ 新增生日／重要時程</h2>
+        <button type="button" id="event-modal-close" class="modal-close" aria-label="關閉">✕</button>
+      </div>
+      <form id="event-form" class="modal-body">
+        <input type="hidden" id="evt-id" />
+
+        <label class="field-label">類型</label>
+        <div class="toggle-row toggle-row-3">
+          <label>
+            <input type="radio" name="evt-type" value="birthday" checked />
+            <span class="toggle-card">🎂 生日</span>
+          </label>
+          <label>
+            <input type="radio" name="evt-type" value="anniversary" />
+            <span class="toggle-card">💝 紀念日</span>
+          </label>
+          <label>
+            <input type="radio" name="evt-type" value="schedule" />
+            <span class="toggle-card">📌 重要時程</span>
+          </label>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" for="evt-name">姓名／事項名稱 *</label>
+            <input type="text" id="evt-name" class="input-field" required placeholder="例如：媽媽、王小明、體檢" />
+          </div>
+          <div>
+            <label class="field-label" for="evt-category">分類標籤</label>
+            <input type="text" id="evt-category" class="input-field" list="category-datalist" placeholder="家人 / 朋友 / 同事" />
+            <datalist id="category-datalist"></datalist>
+          </div>
+        </div>
+
+        <label class="field-label">出生日期／事件曆法</label>
+        <div class="toggle-row">
+          <label>
+            <input type="radio" name="evt-calendar" value="solar" checked />
+            <span class="toggle-card">☀️ 國曆 (西元)</span>
+          </label>
+          <label>
+            <input type="radio" name="evt-calendar" value="lunar" />
+            <span class="toggle-card">🌙 農曆 (陰曆)</span>
+          </label>
+        </div>
+
+        <div class="checkbox-inline">
+          <label>
+            <input type="checkbox" id="evt-unknown-year" />
+            <span>不記錄年份（僅選月／日，不計算年齡）</span>
+          </label>
+        </div>
+
+        <div class="date-select-grid">
+          <div id="evt-year-wrap">
+            <label class="field-label" for="evt-year">年份</label>
+            <select id="evt-year" class="input-field"></select>
+          </div>
+          <div>
+            <label class="field-label" for="evt-month">月份</label>
+            <select id="evt-month" class="input-field"></select>
+          </div>
+          <div>
+            <label class="field-label" for="evt-day">日期</label>
+            <select id="evt-day" class="input-field"></select>
+          </div>
+        </div>
+
+        <div id="evt-date-preview" class="date-preview-box"></div>
+
+        <div class="form-group">
+          <label class="field-label" for="evt-repeat">重複週期</label>
+          <select id="evt-repeat" class="input-field">
+            <option value="yearly">每年一次（生日／紀念日）</option>
+            <option value="monthly">每月一次（固定月排程）</option>
+            <option value="none">單次重要時程（不重複）</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <div class="section-head">
+            <label class="field-label" style="margin-bottom:0;">⏰ 提醒日期與時間（預設：一週前與當天）</label>
+            <button type="button" id="evt-add-reminder-btn" class="btn-secondary btn-xs">+ 新增提醒</button>
+          </div>
+          <div class="preset-chips">
+            <button type="button" class="chip-btn" data-preset="default">重設為「7天前 + 當天」</button>
+            <button type="button" class="chip-btn" data-preset="1day">+ 1天前</button>
+            <button type="button" class="chip-btn" data-preset="3days">+ 3天前</button>
+          </div>
+          <div id="evt-reminders-list" class="reminders-editor"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="field-label" for="evt-note">備註（喜好、忌口、尺碼、注意事項）</label>
+          <textarea id="evt-note" class="input-field" rows="3" placeholder="例如：喜歡抹茶甜點、不吃牛肉、衣服穿 M 號…"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="event-cancel-btn" class="btn-ghost">取消</button>
+          <button type="submit" class="btn-primary">儲存事項</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: 詳情、禮物紀錄與許願清單 -->
+  <div id="detail-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-content modal-content-lg">
+      <div class="modal-header">
+        <h2 id="detail-title">詳情</h2>
+        <button type="button" id="detail-modal-close" class="modal-close" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="detail-summary-card" class="detail-summary-card"></div>
+
+        <div class="detail-action-bar">
+          <button type="button" id="detail-edit-btn" class="btn-secondary btn-sm">✏️ 編輯資料</button>
+          <button type="button" id="detail-ics-btn" class="btn-secondary btn-sm">📅 加入手機日曆</button>
+          <button type="button" id="detail-greet-btn" class="btn-secondary btn-sm">💌 寫祝福詞</button>
+          <button type="button" id="detail-delete-btn" class="btn-danger btn-sm">🗑️ 刪除</button>
+        </div>
+
+        <!-- 歷年送禮紀錄 -->
+        <section class="detail-section">
+          <div class="section-head">
+            <h3 class="section-title">🎁 歷年送禮紀錄（避免重複）</h3>
+          </div>
+          <form id="gift-add-form" class="inline-gift-form">
+            <div class="form-row-gift">
+              <input type="number" id="gift-year-input" class="input-field" min="1950" max="2100" placeholder="年份" required />
+              <select id="gift-direction-input" class="input-field">
+                <option value="given">我送出</option>
+                <option value="received">對方送我</option>
+              </select>
+              <input type="number" id="gift-amount-input" class="input-field" min="0" step="1" placeholder="金額(選填)" />
+            </div>
+            <div class="form-row-2" style="margin-top:8px;">
+              <input type="text" id="gift-item-input" class="input-field" required placeholder="禮物名稱，例如：Switch 遊戲、保養品" />
+              <input type="text" id="gift-note-input" class="input-field" placeholder="備註（店家／對方反應）" />
+            </div>
+            <button type="submit" class="btn-primary btn-sm" style="margin-top:8px;width:100%;">+ 記錄這份禮物</button>
+          </form>
+          <div id="detail-gifts-list" class="gift-list"></div>
+        </section>
+
+        <!-- 許願／禮物靈感清單 -->
+        <section class="detail-section">
+          <div class="section-head">
+            <h3 class="section-title">✨ 禮物靈感／許願清單</h3>
+          </div>
+          <form id="wish-add-form" class="inline-gift-form">
+            <div class="form-row-2">
+              <input type="text" id="wish-item-input" class="input-field" required placeholder="平時聽到想送／對方許願的禮物" />
+              <input type="number" id="wish-budget-input" class="input-field" min="0" step="1" placeholder="預估預算(選填)" />
+            </div>
+            <div class="form-row-2" style="margin-top:8px;">
+              <input type="text" id="wish-link-input" class="input-field" placeholder="店家或網址備註(選填)" />
+              <input type="text" id="wish-note-input" class="input-field" placeholder="補充說明(選填)" />
+            </div>
+            <button type="submit" class="btn-secondary btn-sm" style="margin-top:8px;width:100%;">+ 加入靈感清單</button>
+          </form>
+          <div id="detail-wishlist" class="gift-list"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: 設定、全域預設提醒、.ics 匯出與 JSON 備份 -->
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>⚙️ 提醒設定與資料備份</h2>
+        <button type="button" id="settings-modal-close" class="modal-close" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-block">
+          <h3 class="section-title">🔔 瀏覽器推播通知</h3>
+          <p class="muted-text">開啟後，當您打開 App 或加入主畫面時，到達設定時間會跳出系統通知。<strong>建議搭配下方「匯出手機行事曆 (.ics)」使用，鎖屏時也能由手機系統準時響鈴。</strong></p>
+          <div class="setting-row">
+            <span id="notif-status-text" class="badge-pill">尚未開啟</span>
+            <button type="button" id="notif-toggle-btn" class="btn-primary btn-sm">啟用通知權限</button>
+          </div>
+        </div>
+
+        <div class="setting-block">
+          <div class="section-head">
+            <h3 class="section-title">⏰ 全域預設提醒規則</h3>
+            <button type="button" id="default-add-reminder-btn" class="btn-secondary btn-xs">+ 新增</button>
+          </div>
+          <p class="muted-text">新增項目時會自動套用這裡的提醒（預設：一週前 09:00 與當天 09:00）。</p>
+          <div id="default-reminders-list" class="reminders-editor"></div>
+          <button type="button" id="save-default-reminders-btn" class="btn-secondary btn-sm" style="margin-top:8px;width:100%;">儲存預設提醒</button>
+        </div>
+
+        <div class="setting-block">
+          <h3 class="section-title">📅 一鍵匯入 iPhone / Google 日曆</h3>
+          <p class="muted-text">將目前所有事項（含農曆自動轉國曆之未來 3 年日期與提醒鬧鐘）打包為標準 `.ics` 檔。</p>
+          <button type="button" id="export-all-ics-btn" class="btn-primary btn-sm" style="width:100%;">下載全部行事曆 (.ics)</button>
+        </div>
+
+        <div class="setting-block">
+          <h3 class="section-title">💾 JSON 資料備份與還原</h3>
+          <p class="muted-text">資料儲存於此裝置瀏覽器中，建議定期下載備份以便換手機或清快取後還原。</p>
+          <div class="btn-grid-2">
+            <button type="button" id="export-json-btn" class="btn-secondary btn-sm">匯出 JSON 備份</button>
+            <label class="btn-secondary btn-sm file-btn">
+              匯入 JSON 備份
+              <input type="file" id="import-json-input" accept=".json,application/json" hidden />
+            </label>
+          </div>
+          <div class="checkbox-inline" style="margin-top:8px;">
+            <label>
+              <input type="checkbox" id="import-replace-check" />
+              <span>匯入時完全覆蓋現有資料（未勾選則採合併更新）</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="setting-block">
+          <h3 class="section-title">🧪 範例資料</h3>
+          <button type="button" id="load-sample-btn" class="btn-ghost btn-sm" style="width:100%;">加入幾筆範例生日／時程體驗功能</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=1.0.0"></script>
+</body>
+</html>

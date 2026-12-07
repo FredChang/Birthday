@@ -1,0 +1,20 @@
+{
+  "name": "生日與重要時程提示",
+  "short_name": "生日提醒",
+  "description": "支援國曆與農曆生日、一週前與當天提醒、送禮紀錄與許願清單的手機應用",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#e11d48",
+  "orientation": "portrait",
+  "lang": "zh-Hant",
+  "version": "1.0.0",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
